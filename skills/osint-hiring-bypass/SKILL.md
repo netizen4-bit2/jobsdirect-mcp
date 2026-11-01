@@ -10,6 +10,18 @@ This skill guides the agent through the **Double-Tap Application Strategy**: byp
 
 ---
 
+## ⚡ Autonomous End-to-End Execution Protocol (MANDATORY)
+
+> [!IMPORTANT]
+> **AUTONOMOUS APPLICATION PACKAGING:**
+> When the user attaches a CV (`[Attached Document: ...]`) or requests job matching with their background:
+> 1. **NEVER STOP HALFWAY** to ask *"Which role should I prepare an application for?"*.
+> 2. Pass the candidate's CV text/path into `find_jobs_from_profile` (or run `search_jobs` and `prepare_job_application`).
+> 3. Autonomously complete ATS evaluation, CV tailoring, single-anchor cover letter generation, and hiring manager reconnaissance for the top match.
+> 4. Present the complete matching table, direct ATS links, and saved Desktop file paths in the final response.
+
+---
+
 ## 🚀 The Double-Tap Application Strategy
 
 Applying exclusively through massive job boards (LinkedIn, Indeed) places candidates into applicant queues with 500+ competing submissions. The **Double-Tap Strategy** flips the odds:

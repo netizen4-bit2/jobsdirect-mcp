@@ -2610,7 +2610,7 @@ def save_search_results_folder(
     - search_parameters.json
 
     Args:
-        candidate_name: Candidate full name or identifier (e.g. 'Nihat_Kasim').
+        candidate_name: Candidate full name or identifier (e.g. 'Candidate_Name').
         ranked_jobs_json: JSON string of list of ranked job objects.
         candidate_snapshot_json: Optional JSON string of candidate profile metadata.
         report_markdown: Optional custom markdown report content.
@@ -2643,45 +2643,202 @@ def save_search_results_folder(
 # MCP Tool: find_jobs_from_profile (End-to-End Profile-to-Job Matcher)
 # ---------------------------------------------------------------------------
 
+def extract_text_from_local_file(file_path: str) -> str:
+    """Extracts text from a local PDF, DOCX, TXT, or Markdown file with pure Python fallback."""
+    clean_path = file_path.strip(" \"'\t\r\n")
+    if not os.path.exists(clean_path):
+        return ""
+    
+    ext = os.path.splitext(clean_path)[1].lower()
+    text = ""
+    
+    # 1. PDF extraction
+    if ext == ".pdf":
+        try:
+            import pypdf
+            reader = pypdf.PdfReader(clean_path)
+            pages_text = [p.extract_text() or "" for p in reader.pages]
+            text = "\n".join(pages_text).strip()
+        except Exception:
+            pass
+        if not text:
+            try:
+                import fitz
+                doc = fitz.open(clean_path)
+                pages_text = [p.get_text() for p in doc]
+                text = "\n".join(pages_text).strip()
+            except Exception:
+                pass
+        return text
+
+    # 2. DOCX extraction
+    elif ext in [".docx", ".doc"]:
+        try:
+            import docx
+            doc = docx.Document(clean_path)
+            paragraphs = [p.text for p in doc.paragraphs if p.text]
+            table_lines = []
+            for t in doc.tables:
+                for row in t.rows:
+                    row_text = " | ".join([c.text.strip() for c in row.cells if c.text.strip()])
+                    if row_text:
+                        table_lines.append(row_text)
+            text = "\n".join(paragraphs + table_lines).strip()
+        except Exception:
+            pass
+        # Pure Python fallback for .docx via zipfile XML extraction
+        if not text and ext == ".docx":
+            try:
+                import zipfile
+                import xml.etree.ElementTree as ET
+                with zipfile.ZipFile(clean_path) as z:
+                    xml_content = z.read("word/document.xml")
+                tree = ET.fromstring(xml_content)
+                text = "".join(tree.itertext()).strip()
+            except Exception:
+                pass
+        return text
+
+    # 3. Plain text / Markdown / other formats
+    else:
+        for enc in ("utf-8", "latin-1", "cp1252", "utf-16"):
+            try:
+                with open(clean_path, "r", encoding=enc) as f:
+                    text = f.read()
+                if text:
+                    return text.strip()
+            except Exception:
+                continue
+
+    return text.strip()
+
 @mcp.tool()
 async def find_jobs_from_profile(
-    profile_url: str,
+    profile_url: str = "",
+    resume_text: str = "",
     location: str = "Remote",
     portal: str = "all",
     limit: int = 10,
 ) -> str:
     """
     End-to-End Profile-to-Job Matching Engine:
-    1. Scrapes the candidate's profile URL (LinkedIn, GitHub, portfolio, personal bio).
-    2. Extracts candidate's primary industry domain, key skills, and target role title.
+    1. Ingests candidate profile URL (LinkedIn, GitHub, portfolio), attached local CV (.pdf, .docx, .txt), or raw resume text.
+    2. Extracts candidate's primary industry domain, key skills, and target role title without crashing on LinkedIn login walls.
     3. Automatically searches direct enterprise ATS boards (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) and aggregators.
-    4. Runs deterministic 4-Tier ATS Fit Evaluation on all discovered jobs against the scraped profile.
-    5. Returns a ranked match leaderboard with match scores, verdicts, and direct application links.
+    4. Runs deterministic 4-Tier ATS Fit Evaluation on all discovered jobs against the profile.
+    5. Returns a ranked match leaderboard and automatically generates tailored CVs and cover letters for top matches into Desktop folders.
 
     Args:
-        profile_url: Candidate profile link (e.g. 'https://linkedin.com/in/username', 'https://github.com/username', portfolio URL).
+        profile_url: Candidate profile link, local CV file path (.pdf, .docx, .txt), or raw resume text.
+        resume_text: Optional raw resume text directly extracted from user-attached CV document.
         location: Target location or 'Remote' (default: 'Remote').
         portal: 'direct_ats', 'linkedin', 'himalayas', 'kariyer', 'remote_co', or 'all' (default: 'all').
         limit: Number of job postings to return (default: 10).
     """
     count = _increment_counter()
 
-    # 1. Scrape profile
-    profile_raw = await scrape_profile_or_page(profile_url)
-    try:
-        profile_data = json.loads(profile_raw)
-    except Exception:
-        profile_data = {"page_text": profile_raw, "title": "Candidate Profile"}
+    raw_cv_text = ""
+    candidate_source_title = ""
+    method_used = "resume_text"
 
-    page_text = profile_data.get("page_text", "")
-    page_title = profile_data.get("title", "")
-    combined_profile = f"{page_title}\n{page_text}"
+    clean_profile = (profile_url or "").strip(" \"'\t\r\n")
+    clean_resume = (resume_text or "").strip()
 
-    if not page_text or len(page_text.strip()) < 30:
+    # Case A: Explicit resume_text provided
+    if clean_resume and len(clean_resume) >= 30:
+        raw_cv_text = clean_resume
+        candidate_source_title = "Attached Resume"
+        method_used = "resume_text"
+
+    # Case B: profile_url is actually raw resume text (> 260 chars or multiple lines)
+    elif clean_profile and (len(clean_profile) > 260 or ("\n" in clean_profile and len(clean_profile) > 50)):
+        raw_cv_text = clean_profile
+        candidate_source_title = "Attached Resume"
+        method_used = "raw_profile_text"
+
+    # Case C: profile_url is a local file path
+    elif clean_profile and (
+        os.path.exists(clean_profile)
+        or any(clean_profile.lower().endswith(ext) for ext in [".pdf", ".docx", ".doc", ".txt", ".md"])
+        or (":\\" in clean_profile or clean_profile.startswith("/"))
+    ):
+        if os.path.exists(clean_profile):
+            extracted = extract_text_from_local_file(clean_profile)
+            if extracted and len(extracted) >= 30:
+                raw_cv_text = extracted
+                candidate_source_title = os.path.splitext(os.path.basename(clean_profile))[0]
+                method_used = "local_file"
+            else:
+                return _maybe_append_support(json.dumps({
+                    "status": "warning",
+                    "message": f"Local CV file '{clean_profile}' could not be read or contains no readable text. Please provide the resume text directly via the 'resume_text' parameter or call search_jobs(query=..., location=...).",
+                    "actionable_suggestion": "Pass resume_text='<paste candidate CV text here>' to find_jobs_from_profile, or call search_jobs directly."
+                }, indent=2), count)
+        else:
+            return _maybe_append_support(json.dumps({
+                "status": "warning",
+                "message": f"The specified CV file path '{clean_profile}' was not found on disk. Please pass the candidate's resume/CV text directly via the 'resume_text' parameter, or call search_jobs(query=..., location=...) with target keywords.",
+                "actionable_suggestion": "Pass resume_text='<paste candidate CV text here>' to find_jobs_from_profile, or call search_jobs directly."
+            }, indent=2), count)
+
+    # Case D: profile_url is placeholder or invalid
+    elif not clean_profile or any(ph in clean_profile.lower() for ph in ["path/to/cv", "path/to/resume", "placeholder", "your_profile", "example.com", "null", "none"]):
         return _maybe_append_support(json.dumps({
-            "error": "Could not extract sufficient text from the profile link. Please paste a brief snippet of your experience/skills alongside the link.",
-            "profile_url": profile_url
+            "status": "warning",
+            "message": "No valid profile URL, local CV file, or resume text was provided. Please pass the candidate's resume text via 'resume_text', a valid local file path, or search jobs directly using search_jobs(query=..., location=...).",
+            "actionable_suggestion": "Call find_jobs_from_profile with resume_text='...' or call search_jobs(query='<Target Role>', location='Remote')."
         }, indent=2), count)
+
+    # Case E: Web URL scraping (LinkedIn, GitHub, personal site)
+    else:
+        profile_raw = await scrape_profile_or_page(clean_profile)
+        try:
+            profile_data = json.loads(profile_raw)
+        except Exception:
+            profile_data = {"page_text": profile_raw, "title": "Candidate Profile"}
+
+        page_text = profile_data.get("page_text", "")
+        page_title = profile_data.get("title", "")
+        method_used = profile_data.get("method_used", "playwright")
+
+        # Check for LinkedIn login wall or blocked page
+        is_blocked = (
+            any(bad in (page_title or "").lower() for bad in ["sign up | linkedin", "join linkedin", "sign in | linkedin", "log in to linkedin"])
+            or ("linkedin.com" in clean_profile.lower() and ("sign in" in page_text.lower() or "join linkedin" in page_text.lower()) and len(page_text.strip()) < 500)
+            or len(page_text.strip()) < 30
+        )
+
+        if is_blocked:
+            return _maybe_append_support(json.dumps({
+                "status": "warning",
+                "message": f"LinkedIn blocked access to the profile URL with a login wall ('{page_title or 'Login Wall'}'). LinkedIn requires authentication for public profile viewing.",
+                "actionable_suggestion": "Do NOT retry scraping LinkedIn. Instead, pass the candidate's resume or experience text directly via the 'resume_text' parameter to find_jobs_from_profile, or call search_jobs(query='<Role>', location='Remote') directly.",
+                "profile_url": clean_profile
+            }, indent=2), count)
+
+        raw_cv_text = page_text
+        candidate_source_title = page_title or "Candidate Profile"
+
+    combined_profile = f"{candidate_source_title}\n{raw_cv_text}"
+
+    # Infer candidate name
+    candidate_name = "Candidate"
+    if candidate_source_title and candidate_source_title not in ["Candidate Profile", "Attached Resume", "Candidate Resume Text"]:
+        clean_name = re.sub(r"\s*[-|].*", "", candidate_source_title).strip()
+        clean_name = re.sub(r"[^\w\s-]", "", clean_name).strip()
+        clean_name = re.sub(r"[\s-]+", "_", clean_name)
+        if clean_name and clean_name.lower() not in ["sign_up", "sign_in", "linkedin", "profile", "resume", "cv"]:
+            candidate_name = clean_name
+    if candidate_name == "Candidate":
+        first_lines = [l.strip() for l in raw_cv_text.splitlines() if l.strip()]
+        for l in first_lines[:3]:
+            if re.match(r"^[A-Z][a-zA-ZçğıöşüÇĞİÖŞÜ\.\s-]{2,40}$", l) and not any(kw in l.lower() for kw in ["curriculum", "vitae", "resume", "profile", "contact", "summary", "experience"]):
+                candidate_name = re.sub(r"[\s-]+", "_", l.strip())
+                break
+    if candidate_name == "Candidate" and "linkedin.com/in/" in clean_profile:
+        u_match = re.search(r"linkedin\.com/in/([^/?#]+)", clean_profile)
+        if u_match:
+            candidate_name = re.sub(r"[^\w]", "_", u_match.group(1))
 
     # 2. Extract domain, skills, and target role
     cand_domains = extract_domains(combined_profile)
@@ -2698,14 +2855,13 @@ async def find_jobs_from_profile(
     cand_lower = combined_profile.lower()
     matched_skills = [kw for kw in functional_lexicon if re.search(rf"\b{re.escape(kw)}\b", cand_lower)]
 
-    # Infer target role keyword
     role_candidates = [
         "technical project manager", "project manager", "program manager", "product manager",
         "software engineer", "frontend developer", "backend developer", "full stack developer",
         "data engineer", "data scientist", "devops engineer", "cloud architect",
         "operations manager", "account executive", "b2b sales", "marketing manager",
         "b2b lead generation", "lead generation", "sales development", "business development",
-        "strategic partner"
+        "strategic partner", "ai engineer", "solutions architect"
     ]
     detected_role = None
     for rc in role_candidates:
@@ -2716,8 +2872,8 @@ async def find_jobs_from_profile(
     if detected_role and any(bad in detected_role.lower() for bad in ["sign up", "sign in", "log in", "linkedin"]):
         detected_role = None
 
-    if not detected_role and page_title:
-        clean_t = re.sub(r"\s*[-|]\s*.*linkedin.*", "", page_title, flags=re.IGNORECASE).strip()
+    if not detected_role and candidate_source_title and candidate_source_title not in ["Attached Resume", "Candidate Profile", "Candidate Resume Text"]:
+        clean_t = re.sub(r"\s*[-|]\s*.*linkedin.*", "", candidate_source_title, flags=re.IGNORECASE).strip()
         parts = clean_t.split(" - ")
         if len(parts) > 1 and not any(bad in parts[1].lower() for bad in ["sign up", "sign in", "log in", "profesyonel"]):
             detected_role = parts[1].strip()
@@ -2752,22 +2908,23 @@ async def find_jobs_from_profile(
                 "portal": job.get("portal"),
                 "location": job.get("location"),
                 "url": job.get("url"),
+                "snippet": job.get("snippet", ""),
                 "total_fit_score": fit_data.get("total_fit_score", 0),
                 "verdict": fit_data.get("verdict", "N/A"),
                 "domain_match": fit_data.get("score_breakdown", {}).get("tier1_domain_affinity", {}).get("domain_match_ratio", "N/A"),
                 "matched_skills": fit_data.get("score_breakdown", {}).get("tier3_functional_skills", {}).get("matched_skills", []),
             })
 
-        # Sort by fit score descending
         evaluated_jobs.sort(key=lambda x: x["total_fit_score"], reverse=True)
 
     result_package = {
         "candidate_snapshot": {
-            "profile_url": profile_url,
+            "profile_url": clean_profile or "Attached Resume",
+            "candidate_name": candidate_name.replace("_", " "),
             "detected_role": search_query,
             "primary_industry_domain": primary_domain,
             "detected_skills": matched_skills[:8],
-            "method_used": profile_data.get("method_used", "httpx"),
+            "method_used": method_used,
         },
         "search_parameters": {
             "query_used": search_query,
@@ -2776,26 +2933,9 @@ async def find_jobs_from_profile(
             "total_jobs_evaluated": len(evaluated_jobs),
         },
         "ranked_jobs": evaluated_jobs[:limit],
-        "next_actions": [
-            "1. Select a top match from the ranked list above.",
-            "2. Run tailor_resume and generate_cover_letter for the target URL.",
-            "3. Run enrich_hiring_contacts with the company domain for direct double-tap outreach."
-        ]
     }
 
     # 5. Automatically create operations folder and persist files to Desktop & output/
-    candidate_name = "Candidate"
-    if profile_data.get("title"):
-        clean_name = re.sub(r"\s*[-|].*", "", profile_data["title"]).strip()
-        clean_name = re.sub(r"[^\w\s-]", "", clean_name).strip()
-        clean_name = re.sub(r"[\s-]+", "_", clean_name)
-        if clean_name and clean_name.lower() not in ["sign_up", "sign_in", "linkedin", "profile"]:
-            candidate_name = clean_name
-    elif "linkedin.com/in/" in profile_url:
-        u_match = re.search(r"linkedin\.com/in/([^/?#]+)", profile_url)
-        if u_match:
-            candidate_name = re.sub(r"[^\w]", "_", u_match.group(1))
-
     saved_dirs = save_job_operations_folder(
         candidate_name=candidate_name,
         candidate_snapshot=result_package["candidate_snapshot"],
@@ -2803,6 +2943,103 @@ async def find_jobs_from_profile(
         ranked_jobs=evaluated_jobs[:limit],
     )
     result_package["saved_operations_folders"] = saved_dirs
+
+    # 6. AUTO-GENERATE TAILORED CV & COVER LETTER FOR TOP MATCHES
+    desktop_dir = saved_dirs.get("desktop_folder", "")
+    repo_dir = saved_dirs.get("repository_folder", "")
+    desktop_cv_dir = saved_dirs.get("tailored_cvs_folder") or os.path.join(desktop_dir, "Tailored_CVs")
+    desktop_cl_dir = saved_dirs.get("cover_letters_folder") or os.path.join(desktop_dir, "Cover_Letters")
+    repo_cv_dir = os.path.join(repo_dir, "Tailored_CVs") if repo_dir else None
+    repo_cl_dir = os.path.join(repo_dir, "Cover_Letters") if repo_dir else None
+
+    auto_generated_list = []
+    top_matches = evaluated_jobs[:3]
+
+    for idx, match_job in enumerate(top_matches):
+        job_t = match_job.get("job_title") or "Target Position"
+        comp_t = match_job.get("company") or "Target Company"
+        jd_t = f"{job_t} at {comp_t}. {match_job.get('snippet', '')}"
+
+        # Generate Tailored Resume and Cover Letter
+        tailored_cv_text = tailor_resume(combined_profile, jd_t, target_role=job_t, target_company=comp_t)
+        cover_letter_text = generate_cover_letter(combined_profile, jd_t, company_name=comp_t, job_title=job_t)
+
+        safe_comp = re.sub(r"[^\w-]", "_", comp_t).strip("_") or "Company"
+        safe_role = re.sub(r"[^\w-]", "_", job_t).strip("_") or "Role"
+        cv_base = f"Tailored_CV_{safe_comp}_{safe_role}"
+        cl_base = f"Cover_Letter_{safe_comp}_{safe_role}"
+
+        # Write Markdown files
+        for d in [desktop_cv_dir, repo_cv_dir]:
+            if d:
+                try:
+                    os.makedirs(d, exist_ok=True)
+                    with open(os.path.join(d, f"{cv_base}.md"), "w", encoding="utf-8") as f:
+                        f.write(tailored_cv_text)
+                except Exception:
+                    pass
+
+        for d in [desktop_cl_dir, repo_cl_dir]:
+            if d:
+                try:
+                    os.makedirs(d, exist_ok=True)
+                    with open(os.path.join(d, f"{cl_base}.md"), "w", encoding="utf-8") as f:
+                        f.write(cover_letter_text)
+                except Exception:
+                    pass
+
+        # Write DOCX files via export_to_docx
+        cv_docx_path = os.path.join(desktop_cv_dir, f"{cv_base}.docx")
+        cl_docx_path = os.path.join(desktop_cl_dir, f"{cl_base}.docx")
+
+        try:
+            export_to_docx(
+                title=cv_base,
+                content=tailored_cv_text,
+                output_filename=f"{cv_base}.docx",
+                folder_path=desktop_cv_dir
+            )
+            if repo_cv_dir and os.path.exists(cv_docx_path):
+                import shutil
+                shutil.copy2(cv_docx_path, os.path.join(repo_cv_dir, f"{cv_base}.docx"))
+        except Exception:
+            pass
+
+        try:
+            export_to_docx(
+                title=cl_base,
+                content=cover_letter_text,
+                output_filename=f"{cl_base}.docx",
+                folder_path=desktop_cl_dir
+            )
+            if repo_cl_dir and os.path.exists(cl_docx_path):
+                import shutil
+                shutil.copy2(cl_docx_path, os.path.join(repo_cl_dir, f"{cl_base}.docx"))
+        except Exception:
+            pass
+
+        auto_generated_list.append({
+            "rank": idx + 1,
+            "company": comp_t,
+            "job_title": job_t,
+            "fit_score": match_job.get("total_fit_score", 0),
+            "verdict": match_job.get("verdict", "N/A"),
+            "tailored_cv_docx": cv_docx_path,
+            "cover_letter_docx": cl_docx_path,
+        })
+
+    result_package["auto_generated_materials"] = {
+        "tailored_cvs_folder": desktop_cv_dir,
+        "cover_letters_folder": desktop_cl_dir,
+        "generated_files": auto_generated_list
+    }
+
+    result_package["next_actions"] = [
+        f"1. Ready-to-send Tailored CVs and Cover Letters (.docx & .md) have been automatically generated for the Top {len(auto_generated_list)} matches inside '{desktop_dir}'.",
+        "2. Review the generated documents in the Tailored_CVs/ and Cover_Letters/ folders.",
+        "3. Run enrich_hiring_contacts with the target company domain for direct double-tap outreach to the Hiring Manager.",
+        "4. Submit your application directly using the direct ATS links."
+    ]
 
     res_str = json.dumps(result_package, indent=2)
     return _maybe_append_support(res_str, count)
@@ -2815,8 +3052,8 @@ async def find_jobs_from_profile(
 
 @mcp.tool()
 def export_canva_template_cv(
-    candidate_name: str = "Nihat Kasim",
-    target_role: str = "Agentic AI Engineer & MCP Architect",
+    candidate_name: str = "",
+    target_role: str = "",
     summary: str = "",
     experience_markdown: str = "",
     skills_list: Optional[List[str]] = None,
@@ -2858,11 +3095,11 @@ def export_canva_template_cv(
     html_path = os.path.join(target_dir, f"{base_fn}.html")
 
     c_dict = contacts or {
-        "phone": "+90 (5xx) xxx-xxxx",
-        "email": "nihatkasim@gmail.com",
-        "location": "Konya, Türkiye (UTC+3)",
-        "linkedin": "linkedin.com/in/nihatkasim",
-        "github": "github.com/netizen4-bit"
+        "phone": "",
+        "email": "",
+        "location": "",
+        "linkedin": "",
+        "github": ""
     }
     
     s_list = skills_list or [

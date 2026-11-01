@@ -10,6 +10,18 @@ This skill enforces the **Hybrid Decision & Positioning Protocol**, pairing math
 
 ---
 
+## ⚡ Autonomous End-to-End Execution Protocol (MANDATORY)
+
+> [!IMPORTANT]
+> **NEVER STOP HALFWAY TO ASK INTERMEDIARY QUESTIONS:**
+> When a user attaches a CV (`[Attached Document: ...]`, local file `.pdf`/`.docx`/`.txt`, or pastes resume text) and asks to find matching jobs:
+> 1. **DO NOT STOP** after finding jobs to ask questions like *"Which job would you like to target first?"* or *"Shall I write a cover letter for match #1?"*.
+> 2. **ALWAYS EXECUTE END-TO-END:** Pass the attached CV text or file path directly into `find_jobs_from_profile(profile_url=..., resume_text=...)` (or execute `search_jobs` followed by `prepare_job_application`).
+> 3. The system autonomously screens jobs, saves operations folders to Desktop, and generates tailored CVs and cover letters for top matched jobs immediately.
+> 4. Only output the final summary table **AFTER** the tailored application assets are generated and saved to the user's Desktop.
+
+---
+
 ## 🎯 Protocol Architecture Overview
 
 ```
