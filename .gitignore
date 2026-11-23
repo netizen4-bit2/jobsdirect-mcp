@@ -4,12 +4,19 @@ __pycache__/
 *$py.class
 *.so
 
+# Virtual environment
+.venv/
+venv/
+env/
+
 # Environment & outputs
 .env
 *.log
 output/*
-*.csv
 !output/.gitkeep
+*.xlsx
+*.docx
+*.csv
 .DS_Store
 .idea/
 .vscode/

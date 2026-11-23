@@ -218,6 +218,7 @@ JobsDirect-MCP v2.0 exposes **17 native MCP tools** designed for end-to-end care
 git clone https://github.com/netizen4-bit/jobs-direct.git
 cd jobs-direct
 pip install -r requirements.txt
+playwright install chromium
 ```
 
 ### 3. Automatic Installation in Google Antigravity
@@ -227,7 +228,7 @@ If you are using Google Antigravity, you can install and configure JobsDirect-MC
 Install and configure the JobsDirect MCP server into my Antigravity setup:
 
 1. Clone or pull the repository from https://github.com/netizen4-bit/jobs-direct into a permanent directory at `~/.gemini/antigravity/jobs-direct`.
-2. Automatically install all missing Python dependencies from `requirements.txt` (`pip install -r requirements.txt`).
+2. Automatically install all missing Python dependencies from `requirements.txt` (`pip install -r requirements.txt`) and install Playwright Chromium (`playwright install chromium`).
 3. Register the server in Antigravity's global MCP configuration (`~/.gemini/config/mcp_config.json`):
    - Server name: `jobsdirect`
    - Command: `python`
