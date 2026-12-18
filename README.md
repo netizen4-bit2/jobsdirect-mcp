@@ -215,8 +215,8 @@ JobsDirect-MCP v2.0 exposes **17 native MCP tools** designed for end-to-end care
 
 ### 2. Manual Installation
 ```bash
-git clone https://github.com/netizen4-bit/jobs-direct.git
-cd jobs-direct
+git clone https://github.com/netizen4-bit2/jobsdirect-mcp.git
+cd jobsdirect-mcp
 pip install -r requirements.txt
 playwright install chromium
 ```
@@ -227,7 +227,7 @@ If you are using Google Antigravity, you can install and configure JobsDirect-MC
 ````markdown
 Install and configure the JobsDirect MCP server into my Antigravity setup:
 
-1. Clone or pull the repository from https://github.com/netizen4-bit/jobs-direct into a permanent directory at `~/.gemini/antigravity/jobs-direct`.
+1. Clone or pull the repository from https://github.com/netizen4-bit2/jobsdirect-mcp into a permanent directory at `~/.gemini/antigravity/jobs-direct`.
 2. Automatically install all missing Python dependencies from `requirements.txt` (`pip install -r requirements.txt`) and install Playwright Chromium (`playwright install chromium`).
 3. Register the server in Antigravity's global MCP configuration (`~/.gemini/config/mcp_config.json`):
    - Server name: `jobsdirect`
@@ -251,6 +251,16 @@ python agent.py
 
 Type your objective directly into the terminal prompt:
 > *"Find 5 Senior DevOps positions on direct ATS boards, evaluate my fit against my resume, tailor a STAR resume for the best match, and verify the hiring manager's email at the company."*
+
+---
+
+## 🖥️ Use ALP AI Agentic Terminal for Local Workflow
+
+Prefer a dedicated desktop interface without manual JSON configuration? You can run **JobsDirect-MCP** directly inside **[ALP (Agentic Local Processing) Terminal](https://github.com/netizen4-bit2/alpai)**:
+
+* **Zero-Setup FastMCP Auto-Installer:** Simply paste `https://github.com/netizen4-bit2/jobsdirect-mcp` into ALP's 1-Click FastMCP Auto-Installer to register all 17 career intelligence tools immediately.
+* **Sovereign & Local-First:** Connects local Ollama models or cloud LLMs (Gemini, DeepSeek, Groq, OpenRouter) to your career tools with zero cloud telemetry and zero Docker overhead.
+* 🔗 **[Download ALP Terminal v1.8 (Windows Setup & macOS DMG)](https://github.com/netizen4-bit2/alpai/releases/tag/v1.8)**
 
 ---
 
@@ -290,8 +300,8 @@ JobsDirect includes native Agent Skills under `skills/`:
 
 To install the skills directly into Claude Code or compatible agents:
 ```bash
-npx skills add netizen4-bit/jobs-direct --skill hybrid-ats-positioning
-npx skills add netizen4-bit/jobs-direct --skill osint-hiring-bypass
+npx skills add netizen4-bit2/jobsdirect-mcp --skill hybrid-ats-positioning
+npx skills add netizen4-bit2/jobsdirect-mcp --skill osint-hiring-bypass
 ```
 
 ---
