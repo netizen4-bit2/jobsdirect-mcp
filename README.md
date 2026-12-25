@@ -1,5 +1,7 @@
 # JobsDirect-MCP v2.0
 
+**English** | [Türkçe](README.tr.md)
+
 A local, agentic Model Context Protocol (MCP) framework and autonomous career intelligence engine that combines **multi-portal & direct-ATS job discovery**, a **deterministic 4-tier ATS fit evaluation gate**, **5-stage truthful positioning** (Harish Kumar methodology), and **B2B OSINT hiring manager reconnaissance with zero-bounce port-25 SMTP verification** — all running locally with zero recurring SaaS subscriptions and slashing LLM context token consumption by over **82%**.
 
 JobsDirect connects your AI coding assistant (**Antigravity**, **Claude Desktop**, **Cursor**) or local **Ollama** agents directly to live enterprise hiring pipelines. It bypasses crowded aggregators by dorking direct ATS boards (Greenhouse, Lever, Ashby, Workable, SmartRecruiters), detects expired or closed postings automatically in English and Turkish, scores candidate-job compatibility through a dynamic 4-tier weighted ATS gate, tailors high-agency STAR resumes without hallucinated metrics, formats 250-word single-anchor cover letters, and conducts zero-cost OSINT reconnaissance to uncover verified Hiring Manager contacts for high-conversion double-tap applications.
