@@ -306,7 +306,7 @@ TOOLS = [
             "name": "export_to_docx",
             "description": (
                 "Exports tailored resumes, cover letters, or evaluation reports into an executive-styled "
-                "Microsoft Word document (.docx) on the user's Desktop."
+                "Microsoft Word document (.docx) inside Desktop/Job_Search_Results/."
             ),
             "parameters": {
                 "type": "object",
@@ -341,7 +341,7 @@ TOOLS = [
         "function": {
             "name": "track_application",
             "description": (
-                "Manages and logs job applications in the local persistent CSV tracker on the Desktop."
+                "Manages and logs job applications in the local persistent CSV tracker inside Desktop/Job_Search_Results/."
             ),
             "parameters": {
                 "type": "object",
@@ -485,7 +485,7 @@ TOOLS = [
             "name": "save_search_results_folder",
             "description": (
                 "Saves and archives job search results, ranked matches, candidate profile analysis, "
-                "and formatted reports by creating dedicated output folders on the Desktop and in the repository. "
+                "and formatted reports by creating dedicated output folders inside Desktop/Job_Search_Results/ and in the repository. "
                 "Outputs job_matches.csv, job_matches_report.md, job_matches_report.docx, candidate_profile.json, "
                 "and search_parameters.json."
             ),
