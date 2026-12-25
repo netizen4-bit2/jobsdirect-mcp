@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="JobsDirect Logo">
+  <defs>
+    <linearGradient id="jdGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF6B2C"/>
+      <stop offset="100%" stop-color="#E63E00"/>
+    </linearGradient>
+  </defs>
+  <!-- 10% safe margin baked in (26px padding on 256x256 canvas) -->
+  <rect x="26" y="26" width="204" height="204" rx="44" fill="url(#jdGrad)"/>
+  <!-- Briefcase handle -->
+  <path d="M98 84V72c0-8.8 7.2-16 16-16h28c8.8 0 16 7.2 16 16v12" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Briefcase body -->
+  <rect x="64" y="86" width="128" height="96" rx="18" fill="none" stroke="#FFFFFF" stroke-width="12"/>
+  <!-- Precision target / ATS checkmark badge -->
+  <circle cx="128" cy="134" r="24" fill="#FFFFFF"/>
+  <path d="M117 134l7.5 7.5L140 126" fill="none" stroke="#E63E00" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

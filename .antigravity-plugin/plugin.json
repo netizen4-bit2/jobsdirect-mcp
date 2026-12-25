@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "jobsdirect",
+  "displayName": "JobsDirect",
+  "version": "2.0.0",
+  "description": "Local direct-ATS job discovery, deterministic 4-tier ATS fit scoring, truthful STAR resume tailoring (.docx/.html), LinkedIn Boolean alignment, and zero-bounce OSINT hiring-manager outreach.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Evaluate my resume against this job description with the 4-tier ATS fit gate",
+    "Find matching remote roles across direct ATS boards and tailor my CV for top matches",
+    "Optimize my LinkedIn headline and Boolean search keywords for my target role"
+  ],
+  "author": {
+    "name": "netizen4-bit2",
+    "url": "https://github.com/netizen4-bit2"
+  },
+  "homepage": "https://netizen4-bit2.github.io/alpai/blog/jobsdirect-mcp-ats-resume-tailoring-fastmcp.html",
+  "repository": "https://github.com/netizen4-bit2/jobsdirect-mcp"
+}

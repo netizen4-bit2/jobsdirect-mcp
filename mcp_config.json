@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "server": {
+      "command": "python",
+      "args": [
+        "${PLUGIN_ROOT}/jobs_direct.py"
+      ]
+    }
+  }
+}
